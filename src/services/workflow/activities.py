@@ -230,7 +230,7 @@ async def evaluate_remediation_policy(data: dict) -> dict:
     opa_client = OPAClient()
     policy_result = await opa_client.evaluate_remediation(
         action_type=proposed_action,
-        environment=settings.app_env,
+        environment=settings.policy_environment,
         blast_radius_score=blast_radius.get("score", 100),
         namespace=incident.namespace,
     )
@@ -247,7 +247,7 @@ async def evaluate_remediation_policy(data: dict) -> dict:
 async def request_approval(data: dict) -> dict:
     """Request approval for remediation action."""
     # For now, auto-approve in dev environment
-    if settings.app_env == "development":
+    if settings.policy_environment == "dev":
         return {"approved": True, "approver": "auto_dev"}
 
     # In production, this would send Slack message and wait

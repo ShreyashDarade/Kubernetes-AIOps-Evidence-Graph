@@ -1,0 +1,23 @@
+# The lifecycle service runs the target service's code during live checks, so it gets its own
+# container with no cluster or cloud access beyond what you mount or pass in.
+FROM python:3.11-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+RUN uv pip install --system --no-cache ".[lifecycle]"
+COPY skills/ ./skills/
+
+RUN useradd -m -u 1000 aiops && mkdir -p /data && chown aiops:aiops /data
+USER aiops
+ENV LIFECYCLE_CONFIG=/app/config/lifecycle.yaml \
+    LIFECYCLE_SKILLS_DIR=/app/skills \
+    LIFECYCLE_DATABASE_URL=sqlite+aiosqlite:////data/lifecycle.db \
+    LIFECYCLE_WORKDIR=/data/work
+EXPOSE 8600
+CMD ["uvicorn", "src.lifecycle.app:app", "--host", "0.0.0.0", "--port", "8600"]

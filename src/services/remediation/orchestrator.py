@@ -83,7 +83,7 @@ class RemediationOrchestrator:
                 "prod": 5.0,
             }
 
-            env = settings.app_env.lower()
+            env = settings.policy_environment
             multiplier = env_multiplier.get(env, 3.0)
 
             # Base score
@@ -134,14 +134,7 @@ class RemediationOrchestrator:
         blast_radius = await self.calculate_blast_radius(incident)
 
         # Determine environment
-        env_map = {
-            "development": Environment.DEV,
-            "staging": Environment.STAGING,
-            "uat": Environment.UAT,
-            "production": Environment.PROD,
-            "prod": Environment.PROD,
-        }
-        environment = env_map.get(settings.app_env.lower(), Environment.PROD)
+        environment = Environment(settings.policy_environment)
 
         # Create idempotency key
         idempotency_key = f"{incident.id}_{action_type}_{target_resource}_{datetime.now(UTC).strftime('%Y%m%d%H')}"
@@ -149,7 +142,7 @@ class RemediationOrchestrator:
         # Evaluate policy
         policy_result = await self.opa_client.evaluate_remediation(
             action_type=action_type,
-            environment=settings.app_env,
+            environment=settings.policy_environment,
             blast_radius_score=blast_radius["score"],
             namespace=incident.namespace,
             affected_replicas=blast_radius.get("affected_pods", 1),

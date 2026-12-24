@@ -1,0 +1,57 @@
+# Copy to config/lifecycle.yaml and edit. ${NAME} is read from the environment, so no secret
+# belongs in this file. Every provider and its options: src/lifecycle/providers/<stage>/.
+
+api_token: ${LIFECYCLE_API_TOKEN}
+
+# Any LangChain chat model, as provider:model. For example openai:..., google_genai:...,
+# azure_openai:..., bedrock_converse:..., groq:... or ollama:...
+llm:
+  model: anthropic:claude-opus-5-6
+  # fallbacks: [openai:<model>]
+reviewer_llm: # a different model reviews the change; leave out to reuse llm
+  model: anthropic:claude-sonnet-5-6
+
+projects:
+  orders:
+    service: orders # as it appears in the logs
+    logs: # signoz | loki | elasticsearch | datadog | sentry
+      provider: signoz
+      options:
+        url: https://signoz.example.com
+        api_key: ${SIGNOZ_API_KEY}
+        webhook_secret: ${SIGNOZ_WEBHOOK_SECRET}
+    code: # github | gitlab | bitbucket | azure_repos | gitea
+      provider: github
+      options:
+        repository: my-org/orders
+        token: ${GITHUB_TOKEN}
+    builder: # github_actions | jenkins | gitlab_ci | azure_pipelines | circleci
+      provider: jenkins
+      options:
+        url: https://jenkins.example.com
+        job: orders
+        username: ${JENKINS_USER}
+        api_token: ${JENKINS_API_TOKEN}
+        ref_parameter: GIT_REF
+        sha_parameter: GIT_SHA
+    build_starts_on_push: true # false if only the lifecycle starts builds, to save a minute
+    deploy: # kubernetes | argocd | flux | helm | ecs
+      provider: kubernetes
+      options:
+        namespace: default
+        deployment: orders
+        container: orders
+    image: ghcr.io/my-org/orders:{sha} # the tag your builder pushes
+    live_url: https://orders.example.com # probed after the release
+    run: # how to start the service for the before and after check
+      setup:
+        - [uv, venv, "{env_dir}"]
+        - [uv, pip, install, --python, "{env_dir}", -r, requirements.txt]
+      start: ["{env_dir}/bin/python", -m, uvicorn, "app:app", --port, "{port}"]
+      health_path: /health
+      # The service runs without isolation. Enable this only on a disposable machine or container.
+      allow_unsandboxed: false
+    smoke: # must work before and after the fix
+      - path: /health
+    merge_approval: human # or auto
+    deploy_approval: human # or auto

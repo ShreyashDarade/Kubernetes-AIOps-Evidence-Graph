@@ -2,10 +2,22 @@
 Application settings and configuration.
 Uses pydantic-settings for environment variable parsing.
 """
+import tempfile
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Accepted APP_ENV values -> the name the OPA policy and Environment enum use.
+POLICY_ENVIRONMENTS = {
+    "dev": "dev",
+    "development": "dev",
+    "staging": "staging",
+    "uat": "uat",
+    "prod": "prod",
+    "production": "prod",
+}
 
 
 class Settings(BaseSettings):
@@ -21,6 +33,19 @@ class Settings(BaseSettings):
     # Application
     app_name: str = "kubernetes-aiops-evidence-graph"
     app_env: str = Field(default="development", description="development, staging, production")
+
+    @field_validator("app_env")
+    @classmethod
+    def validate_app_env(cls, v: str) -> str:
+        if v.strip().lower() not in POLICY_ENVIRONMENTS:
+            raise ValueError(f"APP_ENV must be one of {sorted(POLICY_ENVIRONMENTS)}, got {v!r}")
+        return v.strip().lower()
+
+    @property
+    def policy_environment(self) -> str:
+        """Environment name as used by the OPA policy and the Environment enum."""
+        return POLICY_ENVIRONMENTS[self.app_env]
+
     debug: bool = False
     log_level: str = "INFO"
 
@@ -134,6 +159,19 @@ class Settings(BaseSettings):
     evidence_time_window_minutes: int = 15
     max_log_lines: int = 1000
     max_metric_points: int = 500
+
+    # Alert-to-deploy lifecycle
+    lifecycle_config: str = "config/lifecycle.yaml"
+    lifecycle_skills_dir: str = "skills"
+    lifecycle_database_url: str = Field(
+        default="sqlite+aiosqlite:///lifecycle.db",
+        description="sqlite+aiosqlite:///file or postgresql+asyncpg://user:password@host/db",
+    )
+    lifecycle_max_concurrent_runs: int = 2
+    lifecycle_workdir: str = Field(
+        default_factory=lambda: str(Path(tempfile.gettempdir()) / "aiops-lifecycle"),
+        description="Checkouts live here. Keep it outside synced folders.",
+    )
 
     # Remediation
     remediation_auto_approve_dev: bool = True

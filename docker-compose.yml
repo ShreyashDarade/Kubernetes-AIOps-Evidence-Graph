@@ -268,11 +268,34 @@ services:
     networks:
       - aiops-network
 
+  # Alert-to-deploy lifecycle. Copy config/lifecycle.example.yaml to config/lifecycle.yaml, then:
+  # docker compose --profile lifecycle up aiops-lifecycle
+  aiops-lifecycle:
+    profiles: ["lifecycle"]
+    build:
+      context: .
+      dockerfile: Dockerfile.lifecycle
+    container_name: aiops-lifecycle
+    ports:
+      - "127.0.0.1:8600:8600"
+    env_file:
+      - .env # must hold every variable that config/lifecycle.yaml refers to
+    environment:
+      - LIFECYCLE_CONFIG=/app/config/lifecycle.yaml
+      - LIFECYCLE_DATABASE_URL=sqlite+aiosqlite:////data/lifecycle.db
+      - LIFECYCLE_WORKDIR=/data/work
+    volumes:
+      - ./config/lifecycle.yaml:/app/config/lifecycle.yaml:ro
+      - lifecycle_data:/data
+    networks:
+      - aiops-network
+
 networks:
   aiops-network:
     driver: bridge
 
 volumes:
+  lifecycle_data:
   postgres_data:
   neo4j_data:
   neo4j_logs:
